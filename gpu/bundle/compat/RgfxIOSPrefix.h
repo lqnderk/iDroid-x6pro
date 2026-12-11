@@ -35,4 +35,20 @@ typedef NS_ENUM(NSUInteger, MTLDeviceLocation) {
 	MTLDeviceLocationUnspecified = NSUIntegerMax,
 };
 
+// iOS 27 SDK names used by reims-vgpu's guest bundle when building with Xcode 26 (iOS 26.x SDK),
+// matching reims-vgpu's guest/bundle/src/RgfxSdkCompat.h.
+#if defined(__IPHONE_OS_VERSION_MAX_ALLOWED) && __IPHONE_OS_VERSION_MAX_ALLOWED < 270000
+typedef NSInteger MTLTensorPlaneType;
+typedef NSInteger MTLForwardProgressUsage;
+@class MTLTensorBufferAttachments;
+
+@interface MTLComputePipelineDescriptor (RgfxSdkCompat)
+@property(nonatomic) MTLForwardProgressUsage forwardProgressUsage;
+@end
+
+@interface MTLTextureViewDescriptor (RgfxSdkCompat)
+@property(nonatomic) float minLOD;
+@end
+#endif
+
 #endif
