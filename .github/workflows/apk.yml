@@ -1,6 +1,6 @@
 # Builds the iDroid X6Pro APK (Mali-G615 hardware acceleration) using GitHub-hosted
 # macOS (iOS guest binaries + Metal bundle) and Ubuntu (ikernel, fwprep, Rust GPU runtime,
-# gpu-host, APK packaging) runners.
+# gpu-host, APK packaging) runners in parallel.
 name: APK
 
 on:
@@ -18,12 +18,21 @@ permissions:
 
 jobs:
   ios-guest:
-    runs-on: macos-15
+    runs-on: macos-26
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
+
+      - name: Select newest Xcode
+        run: |
+          ls -d /Applications/Xcode*.app || true
+          BEST=$(ls -d /Applications/Xcode*.app 2>/dev/null | sort -V | tail -1)
+          if [ -n "$BEST" ]; then
+            echo "DEVELOPER_DIR=$BEST/Contents/Developer" >> "$GITHUB_ENV"
+            echo "Selected Xcode: $BEST"
+          fi
 
       - name: GPU sources (reims-vgpu only)
         env:
@@ -32,6 +41,7 @@ jobs:
 
       - name: Build iOS guest binaries and Metal bundle
         run: |
+          xcodebuild -version
           IOS_MIN=$(xcrun --sdk iphoneos --show-sdk-version)
           WATCHOS_MIN=$(xcrun --sdk watchos --show-sdk-version 2>/dev/null || echo 11.0)
           echo "Using iOS SDK $IOS_MIN (watchOS $WATCHOS_MIN)"
@@ -53,9 +63,8 @@ jobs:
             build/gpu/bundle-watch/reims-graphics.bundle
           if-no-files-found: error
 
-  android-apk:
+  android-native:
     runs-on: ubuntu-latest
-    needs: ios-guest
     timeout-minutes: 60
     env:
       RVG_COMMITTED_METALLIBS: 1
@@ -72,11 +81,6 @@ jobs:
           "$SDKMGR" "ndk;29.0.14206865" "platforms;android-36" "build-tools;36.0.0"
           echo "ANDROID_HOME=$SDK" >> "$GITHUB_ENV"
           echo "ANDROID_NDK=$SDK/ndk/29.0.14206865" >> "$GITHUB_ENV"
-
-      - uses: actions/setup-go@v5
-        with:
-          go-version-file: tools/fwprep/go.mod
-          cache-dependency-path: tools/fwprep/go.sum
 
       - name: Cache Cargo & Rust target
         uses: actions/cache@v4
@@ -108,15 +112,51 @@ jobs:
       - name: Build GPU library & host
         run: JOBS=$(nproc) scripts/build-gpu.sh lib host
 
-      - name: Download iOS guest artifacts
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android-native
+          path: |
+            build/android/ikernel
+            build/gpu/host/bin/gpu-host
+            build/gpu/host/bin/reims-vgpu-compile
+            build/gpu/host/lib/libreims_vgpu.so
+          if-no-files-found: error
+
+  package-apk:
+    runs-on: ubuntu-latest
+    needs: [ios-guest, android-native]
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Install Android NDK 29 & SDK 36
+        run: |
+          SDK="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          SDKMGR="$SDK/cmdline-tools/latest/bin/sdkmanager"
+          yes | "$SDKMGR" --licenses >/dev/null || true
+          "$SDKMGR" "ndk;29.0.14206865" "platforms;android-36" "build-tools;36.0.0"
+          echo "ANDROID_HOME=$SDK" >> "$GITHUB_ENV"
+          echo "ANDROID_NDK=$SDK/ndk/29.0.14206865" >> "$GITHUB_ENV"
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: tools/fwprep/go.mod
+          cache-dependency-path: tools/fwprep/go.sum
+
+      - name: Download build artifacts
         uses: actions/download-artifact@v4
         with:
-          name: ios-guest
           path: .
+          merge-multiple: true
 
-      - name: Ensure executable bits on downloaded iOS binaries
+      - name: Ensure executable bits on downloaded binaries
         run: |
-          chmod +x build/camera/ISP.mediacapture \
+          chmod +x build/android/ikernel \
+                   build/gpu/host/bin/gpu-host \
+                   build/gpu/host/bin/reims-vgpu-compile \
+                   build/camera/ISP.mediacapture \
                    build/guest-audio/iDroidAudio.driver/iDroidAudio \
                    build/guest-installer/idroid-installd \
                    build/guest-dns/idroid-dns \
