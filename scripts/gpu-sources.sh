@@ -157,6 +157,9 @@ apply() {
 }
 
 while read -r name url rev; do
+    if [ -n "${GPU_SOURCES_ONLY:-}" ]; then
+        case " $GPU_SOURCES_ONLY " in *" $name "*) ;; *) continue ;; esac
+    fi
     dir=$GPU_SRC/$name
     p=$REPO/gpu/patches/$name
     if [ "${1:-}" = save ]; then
