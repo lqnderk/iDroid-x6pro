@@ -23,7 +23,7 @@ import android.os.PowerManager;
  * screen is off: they take a while.
  */
 public final class DownloadService extends Service {
-    static final String START = "dev.idroid.panel.download.START", PAUSE = "dev.idroid.panel.download.PAUSE";
+    static final String START = "dev.idroid.x6pro.download.START", PAUSE = "dev.idroid.x6pro.download.PAUSE";
     private static final String CHANNEL = "download";
     private static final int NOTIFICATION = 1;
 
@@ -141,7 +141,7 @@ public final class DownloadService extends Service {
         PendingIntent pause = PendingIntent.getService(this, 1,
                 new Intent(this, DownloadService.class).setAction(PAUSE), PendingIntent.FLAG_IMMUTABLE);
         Notification.Builder b = new Notification.Builder(this, CHANNEL)
-                .setSmallIcon(R.drawable.ic_launcher_monochrome)
+                .setSmallIcon(R.drawable.ic_x6_guest_mark)
                 .setContentTitle(Device.current(this).words(getString(install ? R.string.notification_title_install : R.string.notification_title)))
                 .setContentText(text)
                 .setProgress(1000, permille, false)
@@ -150,7 +150,7 @@ public final class DownloadService extends Service {
                 .setContentIntent(open);
         if (!install || localRun)
             b.addAction(new Notification.Action.Builder(
-                    Icon.createWithResource(this, R.drawable.ic_launcher_monochrome),
+                    Icon.createWithResource(this, R.drawable.ic_x6_guest_mark),
                     getString(R.string.firmware_pause), pause).build());
         return b.build();
     }

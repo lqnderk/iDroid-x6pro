@@ -32,6 +32,7 @@
 #include <unistd.h>
 
 #include "../../kernel/display_link.h"
+#include "adpf_compat.h"
 
 #define LOGI(...) __android_log_print(ANDROID_LOG_INFO, "iDroid", __VA_ARGS__)
 
@@ -108,6 +109,10 @@ static void hint_init_for_tid(int32_t tid) {
   static int looked;
   if (!looked) {
     looked = 1;
+    if (idroid_adpf_blocked()) {
+      LOGI("display link: ADPF disabled on MT6897");
+      return;
+    }
     g_hint_mgr = (APerformanceHintManager* (*)(void))dlsym(RTLD_DEFAULT, "APerformanceHint_getManager");
     g_hint_create = (APerformanceHintSession* (*)(APerformanceHintManager*, const int32_t*, size_t, int64_t))
         dlsym(RTLD_DEFAULT, "APerformanceHint_createSession");

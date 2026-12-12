@@ -48,6 +48,8 @@
 #include <mutex>
 #include <vector>
 
+#include "../../app/jni/adpf_compat.h"
+
 class FrameHint {
   using GetManager = void* (*)();
   using CreateSession = void* (*)(void* manager, const int32_t* tids, size_t size, int64_t target_ns);
@@ -143,6 +145,10 @@ class FrameHint {
   bool load() {
     if (loaded_) return manager_ != nullptr;
     loaded_ = true;
+    if (idroid_adpf_blocked()) {
+      say_("the frame hint: ADPF disabled on MT6897");
+      return false;
+    }
     void* lib = dlopen("libandroid.so", RTLD_NOW);
     if (!lib) return false;
     auto get_manager = reinterpret_cast<GetManager>(dlsym(lib, "APerformanceHint_getManager"));
