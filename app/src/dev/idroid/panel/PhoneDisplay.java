@@ -7,6 +7,11 @@ final class PhoneDisplay {
     static final int[] WIDTHS = {320, 346, 390, 460, 520};
     final int points, scale, width, height;
 
+    static int defaultScale() {
+        // Keep the 390-point layout while reducing the CPU compositor's pixel work.
+        return Gpu.needsMaliCompositorWorkaround() ? 2 : 3;
+    }
+
     PhoneDisplay(int requested, int quality) {
         int valid = 390;
         for (int w : WIDTHS) if (w == requested) valid = w;

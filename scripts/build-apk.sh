@@ -147,6 +147,11 @@ fi
 mkdir -p "$O/assets" && cp LICENSE "$O/assets/LICENSE"
 (cd "$O" && zip -q base.apk assets/LICENSE)
 "$BT/zipalign" -f 4 "$O/base.apk" "$O/aligned.apk"
+if [ "${APK_UNSIGNED:-0}" = 1 ]; then
+  echo "build-apk.sh: unsigned, aligned APK at $O/aligned.apk"
+  echo "build-apk.sh: version $VERSION_NAME ($VERSION_CODE)"
+  exit 0
+fi
 # One signing key for every build, so a new build installs over the last one.
 KS=build/debug.keystore
 [ -f "$KS" ] || keytool -genkeypair -keystore "$KS" -storepass android -keypass android -alias debug -keyalg RSA \

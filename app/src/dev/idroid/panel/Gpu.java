@@ -143,7 +143,7 @@ final class Gpu {
                     Log.i(TAG, "the GPU's host is up (" + (turnip ? "Turnip" : "the device's driver")
                             + (small ? ", for the apps alone" : "") + ")");
                     remember(c, home, turnip);
-                    List<String> o = options(c, home);
+                    List<String> o = options(c, home, turnip);
                     if (small) Collections.addAll(o, "--gpu-not", "backboardd");
                     return o;
                 }
@@ -350,10 +350,24 @@ final class Gpu {
                 ? c.getString(R.string.gpu_detail_missing) : detail.toString());
     }
 
+    static boolean needsMaliCompositorWorkaround() {
+        return "duchamp".equalsIgnoreCase(android.os.Build.DEVICE);
+    }
+
     /** What scripts/boot-gpu.sh gives ikernel, and why, is said there. */
-    private static List<String> options(Context c, File home) {
+    private static List<String> options(Context c, File home, boolean turnip) {
         List<String> o = new ArrayList<>();
         Collections.addAll(o, "--gpu", SOCKET);
+        // The POCO X6 Pro stock Mali driver loses its device on backboardd's
+        // multi-attachment submits, including at 60 Hz and with copied IOSurfaces.
+        // The CPU compositor keeps the panel drawing while the other Metal clients use Mali.
+        boolean cpuCompositor = !turnip && Device.current(c) == Device.PHONE
+                && needsMaliCompositorWorkaround();
+        if (cpuCompositor) {
+            Log.i(TAG, "POCO X6 Pro: CPU compositor with system Mali for Metal clients");
+            Collections.addAll(o, "--gpu-not", "backboardd",
+                    "--guest-env", "CA_DISABLE_ASYNCHRONOUS=1");
+        }
         // cameracaptured is off the GPU only with no ISP provider: with one, its Metal
         // device is what preview draws through, and excluding it crash-loops the daemon
         // ('Output can't be nil'). The retry cost of its refused pipelines (hundreds of
@@ -380,7 +394,10 @@ final class Gpu {
         // is on, and lets them back to the guest's rate when saver goes off. While
         // saver is on the guest may pace above the 60 Hz panel until saver turns off.
         float allowed = allowedRate(c, false);
-        if (allowed >= 10) Collections.addAll(o, "--refresh", String.valueOf(Math.round(allowed)));
+        if (allowed >= 10) {
+            if (cpuCompositor) allowed = Math.min(allowed, 60);
+            Collections.addAll(o, "--refresh", String.valueOf(Math.round(allowed)));
+        }
         return o;
     }
 
