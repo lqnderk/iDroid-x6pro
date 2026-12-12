@@ -171,6 +171,9 @@ jobs:
           fi
 
       - name: Build APK
+        env:
+          # This branch is based on upstream v0.6, whose tag is absent in the fork.
+          VERSION_NAME: 0.6-x6pro
         run: |
           scripts/build-apk.sh | tee build/apk.log
           # Allow Turnip driver to be absent (Mali-G615 uses native Mali Vulkan)
